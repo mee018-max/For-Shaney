@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<title>Catch It If You Can</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #1a0b2e;
+    --bg2: #2a1454;
+    --pink: #ff2d78;
+    --yellow: #ffd23f;
+    --cyan: #00f5d4;
+    --ink: #fdfcff;
+  }
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body{
+    margin:0; padding:0; height:100%; overflow:hidden;
+    background: radial-gradient(circle at 30% 20%, var(--bg2), var(--bg) 70%);
+    font-family:'Space Mono', monospace;
+    color: var(--ink);
+    touch-action: none;
+  }
+  .eyebrow{
+    position:fixed; top:max(18px, env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase; color: var(--cyan);
+    opacity:.8;
+  }
+  h1{
+    position:fixed; top:50px; left:50%; transform:translateX(-50%);
+    width:90%; max-width:420px; text-align:center;
+    font-family:'Fredoka', sans-serif; font-weight:700;
+    font-size: clamp(22px, 6vw, 32px);
+    margin:0; line-height:1.15;
+  }
+  #bubble{
+    position:fixed; top:135px; left:50%; transform:translateX(-50%);
+    width:88%; max-width:380px; text-align:center;
+    font-size:14px; color: var(--yellow); min-height: 20px;
+  }
+  #counter{
+    position:fixed; bottom:max(16px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+    font-size:12px; opacity:.5; letter-spacing:.1em;
+  }
+  .btn{
+    position:absolute; top:0; left:0;
+    width:150px; height:54px;
+    background: var(--pink);
+    color:#fff;
+    border:none; border-radius:999px;
+    font-family:'Fredoka', sans-serif; font-weight:700; font-size:17px;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 8px 0 rgba(0,0,0,.25), 0 12px 30px rgba(255,45,120,.35);
+    transition: transform .12s ease, background .2s ease;
+    user-select:none; cursor:pointer; will-change: top, left;
+  }
+  .btn.shake{ animation: shake .25s ease; }
+  @keyframes shake{
+    0%,100%{ transform: rotate(0deg); }
+    25%{ transform: rotate(-8deg); }
+    75%{ transform: rotate(8deg); }
+  }
+  .decoy{
+    position:absolute; top:0; left:0;
+    width:54px; height:54px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px;
+    pointer-events:none;
+  }
+  #flash{
+    position:fixed; inset:0; background: var(--yellow);
+    opacity:0; pointer-events:none; z-index:5;
+  }
+  #finale{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    flex-direction:column; gap:14px; text-align:center; padding:24px;
+    background: radial-gradient(circle at 50% 30%, var(--bg2), var(--bg) 75%);
+    z-index:10;
+  }
+  #finale h2{
+    font-family:'Fredoka', sans-serif; font-size: clamp(26px, 8vw, 40px);
+    margin:0; color: var(--cyan);
+  }
+  #finale p{ max-width: 320px; font-size:14px; opacity:.85; margin:0; }
+  #finale button{
+    margin-top:10px; background: var(--pink); border:none; color:#fff;
+    font-family:'Fredoka', sans-serif; font-weight:700; font-size:15px;
+    padding:12px 22px; border-radius:999px; box-shadow:0 6px 0 rgba(0,0,0,.25);
+  }
+</style>
+</head>
+<body>
+
+<div class="eyebrow">⚠ relationship integrity test</div>
+<h1 id="title">Tap the button.</h1>
+<div id="bubble">It's right there. Should be easy.</div>
+<div id="counter">attempts: 0</div>
+
+<button class="btn" id="btn" style="top:50%; left:50%; transform: translate(-50%,-50%);">tap me</button>
+<div id="decoyLayer"></div>
+<div id="flash"></div>
+
+<div id="finale">
+  <h2>CHAOS ACHIEVED 🎉</h2>
+  <p>You absolutely cannot catch this button on purpose. Scientifically impossible. Anyway, hi, I made you a useless website. That's the whole prank.</p>
+  <button onclick="resetGame()">do it again</button>
+</div>
+
+<script>
+const btn = document.getElementById('btn');
+const bubble = document.getElementById('bubble');
+const counterEl = document.getElementById('counter');
+const title = document.getElementById('title');
+const flash = document.getElementById('flash');
+const finale = document.getElementById('finale');
+const decoyLayer = document.getElementById('decoyLayer');
+
+let attempts = 0;
+let caught = false;
+
+const taunts = [
+  "Almost! Not really though.",
+  "Ooh, so close. (Not close.)",
+  "Is that the best you've got?",
+  "This button has trust issues.",
+  "Nice try. Truly.",
+  "It can sense your intentions.",
+  "Getting warmer. Or colder. Hard to say.",
+  "You're making it nervous.",
+  "Respect for the persistence though.",
+  "It just doesn't want to be caught yet."
+];
+
+function rand(min, max){ return Math.random() * (max - min) + min; }
+
+function moveButtonAwayFrom(x, y){
+  const w = window.innerWidth, h = window.innerHeight;
+  const bw = btn.offsetWidth, bh = btn.offsetHeight;
+  const margin = 70;
+  let nx, ny, tries = 0;
+  do {
+    nx = rand(margin, w - bw - margin);
+    ny = rand(140, h - bh - margin);
+    tries++;
+  } while (Math.hypot(nx - x, ny - y) < Math.min(w, h) * 0.35 && tries < 12);
+
+  btn.style.transform = 'none';
+  btn.style.left = nx + 'px';
+  btn.style.top = ny + 'px';
+  btn.classList.remove('shake');
+  void btn.offsetWidth;
+  btn.classList.add('shake');
+}
+
+function bumpAttempt(){
+  attempts++;
+  counterEl.textContent = 'attempts: ' + attempts;
+  bubble.textContent = taunts[Math.min(attempts - 1, taunts.length - 1)];
+  if (attempts === 5) title.textContent = "Still trying?";
+  if (attempts === 9) title.textContent = "Okay, impressive persistence.";
+  if (attempts >= 12 && !caught) triggerChaos();
+}
+
+function dodge(clientX, clientY){
+  if (caught) return;
+  const r = btn.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const dist = Math.hypot(clientX - cx, clientY - cy);
+  if (dist < 110) {
+    moveButtonAwayFrom(clientX, clientY);
+    bumpAttempt();
+  }
+}
+
+document.addEventListener('mousemove', e => dodge(e.clientX, e.clientY));
+document.addEventListener('touchstart', e => {
+  for (const t of e.touches) dodge(t.clientX, t.clientY);
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  for (const t of e.touches) dodge(t.clientX, t.clientY);
+}, { passive: true });
+
+btn.addEventListener('click', () => {
+  // only "catches" if somehow clicked without triggering dodge first
+  caught = true;
+  finale.style.display = 'flex';
+  btn.style.display = 'none';
+});
+
+function triggerChaos(){
+  caught = true;
+  flash.style.transition = 'opacity .08s';
+  flash.style.opacity = '0.8';
+  setTimeout(() => { flash.style.opacity = '0'; }, 120);
+
+  const emojis = ['🎉','✨','💥','🌀','😵‍💫','🫠','🍕','🦄'];
+  for (let i = 0; i < 18; i++) {
+    const d = document.createElement('div');
+    d.className = 'decoy';
+    d.textContent = emojis[Math.floor(rand(0, emojis.length))];
+    d.style.left = rand(0, window.innerWidth - 54) + 'px';
+    d.style.top = rand(120, window.innerHeight - 80) + 'px';
+    decoyLayer.appendChild(d);
+    setTimeout(() => d.remove(), 1500);
+  }
+  setTimeout(() => {
+    finale.style.display = 'flex';
+    btn.style.display = 'none';
+  }, 500);
+}
+
+function resetGame(){
+  attempts = 0; caught = false;
+  counterEl.textContent = 'attempts: 0';
+  title.textContent = 'Tap the button.';
+  bubble.textContent = "It's right there. Should be easy.";
+  finale.style.display = 'none';
+  btn.style.display = 'flex';
+  btn.style.transform = 'translate(-50%,-50%)';
+  btn.style.left = '50%';
+  btn.style.top = '50%';
+}
+</script>
+
+</body>
+</html>
